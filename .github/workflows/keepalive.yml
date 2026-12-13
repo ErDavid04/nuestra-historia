@@ -1,0 +1,24 @@
+# Supabase (plan gratuito) pausa los proyectos tras 7 días sin actividad.
+# Este flujo consulta la base de datos cada 3 días para mantenerla despierta.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "17 9 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar la base de datos
+        run: |
+          URL=$(grep -oE 'supabaseUrl:[[:space:]]*"[^"]+"' js/config.js | sed -E 's/.*"([^"]+)"/\1/; s#/rest/v1/?$##')
+          KEY=$(grep -oE 'supabaseAnonKey:[[:space:]]*"[^"]+"' js/config.js | sed -E 's/.*"([^"]+)"/\1/')
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/pagina?select=id&limit=1" -H "apikey: $KEY")
+          echo "Respuesta: $code"
+          test "$code" = "200"

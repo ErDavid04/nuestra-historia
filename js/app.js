@@ -154,15 +154,29 @@ async function initBackend() {
 async function refresh() {
   if (!store) return;
   try {
-    const d = await store.load();
+    const d = await Promise.race([
+      store.load(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("la base de datos no responde")), 12000)),
+    ]);
     hadCfg = !!(d.cfg && Object.keys(d.cfg).length);
     cfg = normalize(d.cfg);
     estado = { usados: [], ...(d.estado || {}) };
+    if (store.remote && hadCfg) ls.set(CACHE_KEY, { cfg: d.cfg, estado });
   } catch (e) {
     console.error(e);
-    toast("No se pudieron cargar los datos: " + errMsg(e), "error");
+    // Si la base de datos no responde, mostramos la última copia que vio este navegador.
+    const cache = store.remote && ls.get(CACHE_KEY);
+    if (cache && cache.cfg) {
+      hadCfg = true;
+      cfg = normalize(cache.cfg);
+      estado = { usados: [], ...(cache.estado || {}) };
+      toast("Sin conexión con la base de datos: mostrando la última versión guardada.", "error");
+    } else {
+      toast("No se pudo conectar con la base de datos. Inténtalo de nuevo en un rato.", "error");
+    }
   }
 }
+const CACHE_KEY = "nh:cache";
 
 /* ============================================================
    Pintar la página
@@ -328,6 +342,7 @@ function closeModal(id) {
 function openLightbox(url) { $("lbImg").src = url; openModal("lb"); }
 
 function toast(text, type = "ok") {
+  if ([...$("toasts").children].some((x) => x.textContent === text)) return;
   const t = document.createElement("div");
   t.className = `toast ${type}`;
   t.setAttribute("role", type === "error" ? "alert" : "status");
@@ -520,6 +535,7 @@ async function saveEditor() {
     await store.saveCfg(draft);
     cfg = normalize(draft);
     hadCfg = true;
+    if (store.remote) ls.set(CACHE_KEY, { cfg: draft, estado });
     // Los vales canjeados se recuerdan por su texto: si borras uno, se limpia.
     const valid = (estado.usados || []).filter((v) => cfg.vales.includes(v));
     if (valid.length !== (estado.usados || []).length) {
