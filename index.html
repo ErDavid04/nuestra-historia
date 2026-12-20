@@ -102,6 +102,19 @@
       <p class="hint" id="rok" aria-live="polite"></p>
     </div>
   </section>
+
+  <section id="murosec">
+    <div class="tag">Nuestro rincón</div>
+    <h2>Muro de <em>mensajes</em></h2>
+    <p class="soft">Escríbeme cuando quieras: te contestaré aquí 💌</p>
+    <div class="wall card" id="wall" aria-live="polite"><p class="empty">Cargando mensajes…</p></div>
+    <form class="composer" id="msgForm">
+      <label for="msgText" class="sr">Tu mensaje</label>
+      <textarea id="msgText" maxlength="1000" rows="1" placeholder="Escribe un mensaje…" required></textarea>
+      <button class="btn" id="msgBtn" type="submit" aria-label="Enviar mensaje">Enviar</button>
+    </form>
+    <p class="hint" id="msgAs"></p>
+  </section>
   <div class="ph" id="ph6"></div>
 
   <section>

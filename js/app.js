@@ -98,6 +98,15 @@ function createLocalStore() {
       }
       return urls.get(ref);
     },
+    async listMessages() { return ls.get("nh:mensajes") || []; },
+    async postMessage(texto, owner) {
+      const l = ls.get("nh:mensajes") || [];
+      const m = { id: Date.now(), autor: owner ? "yo" : "ella", texto, created_at: now() };
+      l.push(m);
+      ls.set("nh:mensajes", l);
+      return m;
+    },
+    async deleteMessage(id) { ls.set("nh:mensajes", (ls.get("nh:mensajes") || []).filter((m) => m.id !== id)); },
   };
 }
 
@@ -135,6 +144,22 @@ function createRemoteStore(client) {
       return client.storage.from("media").getPublicUrl(path).data.publicUrl;
     },
     async resolve(ref) { return ref || ""; },
+    async listMessages() {
+      const { data, error } = await client.from("mensajes").select("id,autor,texto,created_at").order("created_at", { ascending: false }).limit(150);
+      if (error) throw error;
+      return (data || []).reverse();
+    },
+    async postMessage(texto, owner) {
+      if (!owner) return rpc("dejar_mensaje", { texto });
+      const { data, error } = await client.from("mensajes").insert({ autor: "yo", texto }).select("id,autor,texto,created_at").single();
+      if (error) throw error;
+      return data;
+    },
+    async deleteMessage(id) {
+      const { data, error } = await client.from("mensajes").delete().eq("id", id).select("id");
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("sin permiso para borrar");
+    },
   };
 }
 
@@ -200,6 +225,7 @@ function render() {
   renderAnswerBox();
   renderPhotos();
   renderMusic();
+  renderWall();
   tick();
 }
 
@@ -397,6 +423,7 @@ function hideGate() { $("gate").hidden = true; }
 
 function updateFab() {
   $("fab").hidden = !(store && (!store.remote || session || location.hash === "#editar"));
+  renderWall();
 }
 
 function requestEdit() {
@@ -641,6 +668,75 @@ async function doLogout() {
 }
 
 /* ============================================================
+   Muro de mensajes
+   ============================================================ */
+
+let mensajes = [];
+let wallLoaded = false;
+const isOwner = () => !!(store && store.remote && session);
+const canDelete = () => !!(store && (!store.remote || session));
+
+function relTime(iso) {
+  const d = new Date(iso), s = (Date.now() - d) / 1000;
+  if (isNaN(s)) return "";
+  if (s < 60) return "ahora";
+  const rtf = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
+  if (s < 3600) return rtf.format(-Math.floor(s / 60), "minute");
+  if (s < 86400) return rtf.format(-Math.floor(s / 3600), "hour");
+  if (s < 7 * 86400) return rtf.format(-Math.floor(s / 86400), "day");
+  return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+}
+
+function renderWall() {
+  const w = $("wall");
+  $("msgAs").textContent = isOwner() ? `Escribes como ${cfg.n2}.` : "";
+  if (!wallLoaded) return;
+  if (!mensajes.length) { w.innerHTML = `<p class="empty">Todavía no hay mensajes. ¡Escribe el primero! ✨</p>`; return; }
+  const atBottom = w.scrollHeight - w.scrollTop - w.clientHeight < 40;
+  const del = canDelete();
+  w.innerHTML = mensajes.map((m) => {
+    const mine = m.autor === "yo";
+    return `<div class="msg ${mine ? "yo" : "ella"}"><div class="bubble"><p>${esc(m.texto)}</p><span class="meta">${esc(mine ? cfg.n2 : cfg.n1)} · <time datetime="${esc(m.created_at)}" title="${esc(fmtDate(m.created_at))}">${esc(relTime(m.created_at))}</time>${del ? `<button type="button" class="x" data-delmsg="${esc(m.id)}" aria-label="Borrar mensaje">×</button>` : ""}</span></div></div>`;
+  }).join("");
+  if (atBottom || !w.dataset.scrolled) { w.scrollTop = w.scrollHeight; w.dataset.scrolled = "1"; }
+}
+
+async function loadWall() {
+  if (!store) return;
+  try { mensajes = await store.listMessages(); wallLoaded = true; renderWall(); }
+  catch (e) {
+    console.warn(e);
+    if (!wallLoaded) $("wall").innerHTML = `<p class="empty">No se pudieron cargar los mensajes.</p>`;
+  }
+}
+
+async function sendMsg(ev) {
+  ev.preventDefault();
+  const ta = $("msgText"), t = ta.value.trim(), btn = $("msgBtn");
+  if (!t || !store) return;
+  btn.disabled = true;
+  try {
+    const m = await store.postMessage(t, isOwner());
+    mensajes.push(m);
+    wallLoaded = true;
+    ta.value = "";
+    autoGrow();
+    renderWall();
+    $("wall").scrollTop = $("wall").scrollHeight;
+    confetti(12);
+  } catch (e) { toast("No se pudo enviar: " + errMsg(e), "error"); }
+  finally { btn.disabled = false; }
+}
+
+async function deleteMsg(id) {
+  if (!confirm("¿Borrar este mensaje?")) return;
+  try { await store.deleteMessage(id); mensajes = mensajes.filter((m) => String(m.id) !== String(id)); renderWall(); }
+  catch (e) { toast("No se pudo borrar: " + errMsg(e), "error"); }
+}
+
+function autoGrow() { const ta = $("msgText"); ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 160) + "px"; }
+
+/* ============================================================
    Eventos e inicio
    ============================================================ */
 
@@ -651,6 +747,10 @@ function bindEvents() {
   $("saveResp").addEventListener("click", saveResp);
   $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
   $("fab").addEventListener("click", requestEdit);
+  $("msgForm").addEventListener("submit", sendMsg);
+  $("msgText").addEventListener("input", autoGrow);
+  $("msgText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("msgForm").requestSubmit(); });
+  $("wall").addEventListener("click", (e) => { const b = e.target.closest("[data-delmsg]"); if (b) deleteMsg(b.dataset.delmsg); });
 
   $("pbtn").addEventListener("click", () => (audio.paused ? playMusic() : audio.pause()));
   $("pbarWrap").addEventListener("click", (e) => {
@@ -706,7 +806,10 @@ function bindEvents() {
     if (document.visibilityState !== "visible" || !store || !store.remote || $("ed").classList.contains("on")) return;
     await refresh();
     render();
+    loadWall();
   });
+  // Mensajes nuevos cada 30 s mientras la página está a la vista
+  setInterval(() => { if (document.visibilityState === "visible" && store && store.remote) loadWall(); }, 30000);
 }
 
 async function boot() {
@@ -716,6 +819,7 @@ async function boot() {
   catch (e) { toast(errMsg(e), "error"); store = null; }
   await refresh();
   render();
+  loadWall();
   setInterval(tick, 1000);
   updateFab();
 

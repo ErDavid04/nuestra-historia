@@ -148,3 +148,19 @@ footer{text-align:center;color:var(--soft);font:13px var(--ui);padding:20px 20px
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
   #fl{display:none}
 }
+
+/* ===== Muro de mensajes ===== */
+.wall{max-height:440px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:16px;overscroll-behavior:contain}
+.msg{display:flex}
+.msg.yo{justify-content:flex-end}
+.bubble{max-width:82%;padding:10px 14px;border-radius:18px;background:var(--rose2);color:var(--ink);text-align:left;animation:fade .3s}
+.msg.ella .bubble{border-bottom-left-radius:6px}
+.msg.yo .bubble{background:var(--rose);color:#fff;border-bottom-right-radius:6px}
+.bubble p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.meta{display:flex;align-items:center;gap:6px;font:11px var(--ui);opacity:.8;margin-top:4px}
+.msg.yo .meta{justify-content:flex-end}
+.meta .x{position:static;width:20px;height:20px;font-size:12px;flex:none}
+.empty{color:var(--soft);text-align:center;margin:20px 0;font-style:italic}
+.composer{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.composer textarea{flex:1;font:16px Georgia,serif;padding:11px 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none;min-height:46px;max-height:160px;line-height:1.4}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

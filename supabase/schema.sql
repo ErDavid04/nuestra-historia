@@ -99,3 +99,44 @@ create policy "media cambios propietario" on storage.objects
 drop policy if exists "media borrado propietario" on storage.objects;
 create policy "media borrado propietario" on storage.objects
   for delete to authenticated using (bucket_id = 'media');
+
+-- 4) Muro de mensajes entre los dos
+create table if not exists public.mensajes (
+  id         bigint generated always as identity primary key,
+  autor      text not null check (autor in ('ella', 'yo')),
+  texto      text not null check (length(trim(texto)) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+alter table public.mensajes enable row level security;
+
+drop policy if exists "mensajes lectura publica" on public.mensajes;
+create policy "mensajes lectura publica" on public.mensajes
+  for select using (true);
+
+-- Tú (con sesión) escribes como "yo" y puedes borrar cualquier mensaje
+drop policy if exists "mensajes propietario escribe" on public.mensajes;
+create policy "mensajes propietario escribe" on public.mensajes
+  for insert to authenticated with check (autor = 'yo');
+
+drop policy if exists "mensajes propietario borra" on public.mensajes;
+create policy "mensajes propietario borra" on public.mensajes
+  for delete to authenticated using (true);
+
+-- Ella (sin sesión) deja mensajes a través de esta función, con límites anti-abuso
+create or replace function public.dejar_mensaje(texto text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb; t text := trim(dejar_mensaje.texto);
+begin
+  if t is null or length(t) = 0 then raise exception 'El mensaje está vacío'; end if;
+  if length(t) > 1000 then raise exception 'El mensaje es demasiado largo (máx. 1000 caracteres)'; end if;
+  if (select count(*) from mensajes m where m.autor = 'ella' and m.created_at > now() - interval '1 minute') >= 5 then
+    raise exception 'Demasiados mensajes seguidos, espera un momento';
+  end if;
+  if (select count(*) from mensajes) >= 5000 then raise exception 'El muro está lleno'; end if;
+  insert into mensajes as m (autor, texto) values ('ella', t)
+  returning jsonb_build_object('id', m.id, 'autor', m.autor, 'texto', m.texto, 'created_at', m.created_at) into r;
+  return r;
+end $$;
+
+revoke all on function public.dejar_mensaje(text) from public;
+grant execute on function public.dejar_mensaje(text) to anon, authenticated;
