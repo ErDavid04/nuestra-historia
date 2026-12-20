@@ -218,14 +218,14 @@ function render() {
   const c = cfg;
   $("gN").textContent = c.n1;
   $("rN").textContent = c.n1;
-  $("title").innerHTML = `${esc(c.n2)} <span class="amp">&amp;</span><br>${esc(c.n1)}`;
+  $("title").innerHTML = `${esc(c.n2)} <span class="amp">&amp;</span> ${esc(c.n1)}`;
   document.title = `${c.n2} & ${c.n1} · Nuestra historia`;
   $("amaT").textContent = c.amaT;
   $("ama").textContent = c.ama;
   $("q").textContent = c.pregunta;
   $("cierre").textContent = c.cierre;
   $("firma").textContent = c.n2;
-  $("lugares").innerHTML = c.lugares.map((x) => `<li>${esc(x)}</li>`).join("");
+  $("lugares").innerHTML = c.lugares.map((x) => `<li><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span>${esc(x)}</span></li>`).join("");
   renderLista();
   renderVales();
   buildWheel();
@@ -243,46 +243,29 @@ function renderAnswerBox() {
   $("lastSpin").textContent = estado.ruleta ? `Última vez salió: ${estado.ruleta}` : "";
 }
 
-const photoHtml = (url, n, eager) => `<button class="photo-btn" type="button" aria-label="Ver la foto ${n} en grande"><img class="photo" src="${esc(url)}" width="1200" height="1500" alt="Foto ${n} de ${esc(cfg.n2)} y ${esc(cfg.n1)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></button>`;
-let heroList = [], heroIdx = 0;
+const photoHtml = (url, n) => `<button class="photo-btn" type="button" aria-label="Ver la foto ${n} en grande"><img class="photo" src="${esc(url)}" width="1200" height="1500" alt="Foto ${n} de ${esc(cfg.n2)} y ${esc(cfg.n1)}" loading="lazy" decoding="async"></button>`;
 async function renderPhotos() {
   const urls = await Promise.all(cfg.photos.map((ref) => (ref ? resolve(ref) : "")));
-  urls.forEach((url, i) => {
-    if (i === 0) return;
-    const el = $(`ph${i + 1}`);
-    if (!el) return;
-    if (!url) { el.innerHTML = ""; return; }
-    el.innerHTML = photoHtml(url, i + 1, false);
-    el.firstChild.addEventListener("click", () => openLightbox(url, `Foto ${i + 1} de ${cfg.n2} y ${cfg.n1}`));
-  });
-  // Portada: la foto grande y la tira con todas las fotos
-  heroList = urls.map((url, i) => ({ url, n: i + 1 })).filter((x) => x.url);
-  if (heroIdx >= heroList.length) heroIdx = 0;
-  showHero(heroIdx);
-  const strip = $("strip");
-  strip.hidden = heroList.length < 2;
-  strip.innerHTML = heroList.map((x, k) => `<button type="button" class="thumb" data-thumb="${k}" aria-pressed="${k === heroIdx}" aria-label="Mostrar la foto ${x.n}"><img src="${esc(x.url)}" width="64" height="80" alt="" loading="lazy" decoding="async"></button>`).join("");
-}
-function showHero(k) {
-  const el = $("ph1"), x = heroList[k];
-  if (!x) { el.innerHTML = ""; return; }
-  heroIdx = k;
-  const img = el.querySelector("img");
-  if (img) { img.src = x.url; img.alt = `Foto ${x.n} de ${cfg.n2} y ${cfg.n1}`; el.firstChild.setAttribute("aria-label", `Ver la foto ${x.n} en grande`); }
-  else {
-    el.innerHTML = photoHtml(x.url, x.n, true);
-    el.firstChild.addEventListener("click", () => openLightbox(heroList[heroIdx].url, `Foto ${heroList[heroIdx].n} de ${cfg.n2} y ${cfg.n1}`));
-  }
-  $("strip").querySelectorAll("[data-thumb]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.thumb === k)));
+  const list = urls.map((url, i) => ({ url, n: i + 1 })).filter((x) => x.url);
+  // Portada: la primera foto como fondo
+  const bg = $("ph1"), first = list[0];
+  if (!first) bg.innerHTML = "";
+  else if (!bg.firstChild || bg.firstChild.getAttribute("src") !== first.url) bg.innerHTML = `<img src="${esc(first.url)}" alt="" fetchpriority="high" decoding="async">`;
+  // Galería con todas las fotos
+  const g = $("gallery");
+  g.innerHTML = list.map((x) => photoHtml(x.url, x.n)).join("");
+  [...g.children].forEach((btn, k) => btn.addEventListener("click", () => openLightbox(list[k].url, `Foto ${list[k].n} de ${cfg.n2} y ${cfg.n1}`)));
+  $("fotos").hidden = !list.length;
+  document.querySelector('.shortcuts a[href="#fotos"]').hidden = !list.length;
 }
 
 const fmtDay = (iso) => { try { return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }); } catch { return ""; } };
-const CHECK = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24"><use href="#i-heart"/></svg>';
 function renderLista() {
   const h = estado.hechos || {}, items = cfg.lista, n = items.filter((x) => h[x]).length;
   $("lista").innerHTML = items.map((x, i) => {
     const d = h[x];
-    return `<li class="${d ? "done" : ""}"><button type="button" class="chk" data-item="${i}" aria-pressed="${!!d}"><span class="cbox" aria-hidden="true">${d ? CHECK : ""}</span><span class="txt"><span class="t">${esc(x)}</span>${d ? `<small>Conseguido el ${esc(fmtDay(d))}</small>` : ""}</span></button></li>`;
+    return `<li class="${d ? "done" : ""}"><button type="button" class="chk" data-item="${i}" aria-pressed="${!!d}"><span class="cbox" aria-hidden="true">${HEART}</span><span class="txt"><span class="t">${esc(x)}</span>${d ? `<small>Conseguido el ${esc(fmtDay(d))}</small>` : ""}</span></button></li>`;
   }).join("");
   $("listaProg").innerHTML = items.length
     ? `<span><b>${n} de ${items.length}</b> ${n === items.length ? "conseguidas. Todas." : "conseguidas"}</span><div class="prog" role="progressbar" aria-label="Objetivos conseguidos" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${n}"><i style="width:${(n / items.length) * 100}%"></i></div>`
@@ -345,10 +328,10 @@ let rot = 0, opts = [];
 function buildWheel() {
   opts = cfg.ruleta.slice(0, 8);
   if (opts.length < 2) opts = ["Cena", "Paseo"];
-  const n = opts.length, seg = 360 / n, cols = ["#a8452b", "#1f3a2c", "#7a5a35", "#2b2621"];
+  const n = opts.length, seg = 360 / n, cols = ["#5a0f1e", "#1a0c0f", "#7d1626", "#2a1216"];
   const color = (i) => cols[i > 0 && i === n - 1 && i % 4 === 0 ? 1 : i % 4]; // evita que el último y el primero coincidan
   $("wh").style.background = `conic-gradient(${opts.map((_, i) => `${color(i)} ${i * seg}deg ${(i + 1) * seg}deg`).join(",")})`;
-  $("wh").innerHTML = opts.map((o, i) => `<i style="transform:rotate(${i * seg + seg / 2}deg)"><b>${esc(o)}</b></i>`).join("");
+  $("wh").innerHTML = opts.map((o, i) => `<i style="transform:rotate(${i * seg + seg / 2}deg);--seg:${seg}deg"><b>${esc(o)}</b></i>`).join("");
 }
 function spin() {
   const n = opts.length, seg = 360 / n, btn = $("spin");
@@ -437,19 +420,32 @@ function toast(text, type = "ok") {
   setTimeout(() => t.remove(), type === "error" ? 6500 : 3700);
 }
 
+const HEART_FILL = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>';
 function confetti(n) {
   if (reduceMotion) return;
-  const c = ["#a8452b", "#1f3a2c", "#d9a27e", "#e8dccb", "#7a5a35"];
+  const c = ["#e2384f", "#c4213a", "#d9b77a", "#f0dcae", "#8a1c2e"];
   for (let i = 0; i < n; i++) {
     const e = document.createElement("div");
     e.className = "cf";
-    e.style.left = Math.random() * 100 + "vw";
-    e.style.background = c[i % c.length];
-    e.style.setProperty("--dx", (Math.random() - 0.5) * 30 + "vw");
-    e.style.animationDuration = 2.2 + Math.random() * 2.2 + "s";
-    e.style.animationDelay = Math.random() * 0.25 + "s";
+    e.innerHTML = HEART_FILL;
+    const size = 9 + Math.random() * 14;
+    e.style.cssText = `left:${Math.random() * 100}vw;width:${size}px;height:${size}px;color:${c[i % c.length]};--dx:${(Math.random() - 0.5) * 24}vw;--rot:${(Math.random() - 0.5) * 540}deg;animation-duration:${2.4 + Math.random() * 2.4}s;animation-delay:${Math.random() * 0.3}s`;
     document.body.appendChild(e);
-    setTimeout(() => e.remove(), 5200);
+    setTimeout(() => e.remove(), 5600);
+  }
+}
+
+/* Corazones desenfocados del fondo (estáticos si se pide menos movimiento) */
+function bokeh(box, n) {
+  if (!box || box.childElementCount) return;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement("span"), heart = i % 4 !== 3, size = heart ? rnd(10, 46) : rnd(4, 10);
+    e.className = heart ? "bk" : "bk dot";
+    if (heart) e.innerHTML = HEART_FILL;
+    const far = size > 32 || Math.random() < 0.35;
+    e.style.cssText = `left:${rnd(-2, 98)}%;top:${rnd(-2, 98)}%;width:${size}px;height:${size}px;--o:${far ? rnd(0.18, 0.4) : rnd(0.45, 0.85)};--b:${far ? rnd(3, 8) : rnd(0, 1.2)}px;--t:${rnd(16, 34)}s;--dl:${-rnd(0, 30)}s;--dx:${rnd(-40, 40)}px;--dy:${rnd(-90, -20)}px;--r0:${rnd(-18, 0)}deg;--r1:${rnd(0, 18)}deg`;
+    box.appendChild(e);
   }
 }
 
@@ -799,7 +795,6 @@ function bindEvents() {
   $("lista").addEventListener("click", (e) => { const b = e.target.closest("[data-item]"); if (b) toggleItem(+b.dataset.item); });
   $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
   $("fab").addEventListener("click", requestEdit);
-  $("strip").addEventListener("click", (e) => { const b = e.target.closest("[data-thumb]"); if (b) showHero(+b.dataset.thumb); });
   if ($("msgForm")) {
     $("msgForm").addEventListener("submit", sendMsg);
     $("msgText").addEventListener("input", autoGrow);
@@ -871,6 +866,9 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
+  const small = matchMedia("(max-width: 640px)").matches;
+  bokeh($("gateBokeh"), small ? 16 : 26);
+  bokeh($("bokeh"), small ? 10 : 18);
   try { store = await initBackend(); }
   catch (e) { toast(errMsg(e), "error"); store = null; }
   await refresh();

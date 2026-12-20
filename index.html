@@ -4,19 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f3eee6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14120f" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b0708">
+<meta name="color-scheme" content="dark">
 <title>Nuestra historia</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23a8452b'/><path d='M16 24s-7-4.4-7-9.3A3.9 3.9 0 0 1 16 12.6a3.9 3.9 0 0 1 7 2.1C23 19.6 16 24 16 24z' fill='%23f3eee6'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0708'/><path d='M16 24s-7-4.4-7-9.3A3.9 3.9 0 0 1 16 12.6a3.9 3.9 0 0 1 7 2.1C23 19.6 16 24 16 24z' fill='none' stroke='%23d9b77a' stroke-width='1.6'/></svg>">
 <link rel="preconnect" href="https://remdeqrimeliapgkjxcn.supabase.co" crossorigin>
-<link rel="stylesheet" href="css/font.css?v=5">
-<link rel="stylesheet" href="css/styles.css?v=5">
+<link rel="preload" href="fonts/pinyon-script-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=6">
+<link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
 <a class="skip" href="#inicio">Saltar al contenido</a>
+<div class="stage" aria-hidden="true"><div class="bokeh" id="bokeh"></div></div>
+
+<!-- Iconos de línea (dibujados para esta página) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-letter" viewBox="0 0 32 32"><rect x="4" y="8" width="24" height="17" rx="1.5"/><path d="M4.5 9l11.5 9 11.5-9"/><path d="M16 21.5s-2.6-1.6-2.6-3.4a1.4 1.4 0 0 1 2.6-.7 1.4 1.4 0 0 1 2.6.7c0 1.8-2.6 3.4-2.6 3.4z"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 32 32"><rect x="7" y="5" width="21" height="17" rx="1.5"/><path d="M4 9v17.5h20"/><path d="M10 19l5-5 4 4 3-3 3.5 4"/><circle cx="21.5" cy="10" r="1.6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 32 32"><path d="M13 9h14M13 16h14M13 23h14"/><path d="M6.5 11.2s-2.3-1.4-2.3-3a1.2 1.2 0 0 1 2.3-.6 1.2 1.2 0 0 1 2.3.6c0 1.6-2.3 3-2.3 3z"/><path d="M6.5 18.2s-2.3-1.4-2.3-3a1.2 1.2 0 0 1 2.3-.6 1.2 1.2 0 0 1 2.3.6c0 1.6-2.3 3-2.3 3z"/><path d="M6.5 25.2s-2.3-1.4-2.3-3a1.2 1.2 0 0 1 2.3-.6 1.2 1.2 0 0 1 2.3.6c0 1.6-2.3 3-2.3 3z"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 32 32"><path d="M4 10.5a1.5 1.5 0 0 1 1.5-1.5h21a1.5 1.5 0 0 1 1.5 1.5v3a2.5 2.5 0 0 0 0 5v3a1.5 1.5 0 0 1-1.5 1.5h-21A1.5 1.5 0 0 1 4 21.5v-3a2.5 2.5 0 0 0 0-5z"/><path d="M20 9.5v13" stroke-dasharray="1.6 2"/><path d="M12 19.5s-3-1.8-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.2-3 4-3 4z"/></symbol>
+  <symbol id="i-wall" viewBox="0 0 32 32"><path d="M5 7.5A1.5 1.5 0 0 1 6.5 6h19A1.5 1.5 0 0 1 27 7.5v13a1.5 1.5 0 0 1-1.5 1.5H13l-6 5v-5h-.5A1.5 1.5 0 0 1 5 20.5z"/><path d="M16 18s-3.2-2-3.2-4.2a1.7 1.7 0 0 1 3.2-.9 1.7 1.7 0 0 1 3.2.9C19.2 16 16 18 16 18z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+</svg>
 
 <button id="gate" type="button" disabled>
+  <span class="gate-bokeh" id="gateBokeh" aria-hidden="true"></span>
   <span class="gp">Un regalo para</span>
   <span class="gh" id="gN" translate="no"></span>
   <span class="gh-hint" id="gHint">Cargando…</span>
@@ -24,131 +38,143 @@
 
 <main id="main">
   <header class="top wrap">
-    <a href="#inicio" rel="home" class="home">Nuestra historia</a>
-    <nav aria-label="Secciones">
-      <a href="#carta">Carta</a>
-      <a href="#lista-sec">Lista</a>
-      <a href="#vales-sec">Vales</a>
-      <a href="#murosec">Muro</a>
-    </nav>
+    <a href="#inicio" rel="home" class="home"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>Nuestra historia</a>
   </header>
 
   <section class="hero wrap" id="inicio" aria-labelledby="title">
-    <div class="frame"><div class="ph" id="ph1"></div></div>
+    <div class="hero-card frame-gold">
+      <div class="hero-bg" id="ph1" aria-hidden="true"></div>
+      <div class="hero-in">
+        <h1 id="title" class="title" translate="no"></h1>
+        <p class="caps lead">Llevamos juntos</p>
+        <dl class="count" aria-live="off">
+          <div><dd id="d">0</dd><dt>días</dt></div>
+          <div><dd id="h">0</dd><dt>horas</dt></div>
+          <div><dd id="m">0</dd><dt>minutos</dt></div>
+          <div><dd id="s">0</dd><dt>segundos</dt></div>
+        </dl>
+        <p id="ym" class="ym"></p>
 
-    <h1 id="title" class="title" translate="no"></h1>
-
-    <div class="since">
-      <p class="lead">Llevamos juntos</p>
-      <dl class="count" aria-live="off">
-        <div><dt>días</dt><dd id="d">0</dd></div>
-        <div><dt>horas</dt><dd id="h">0</dd></div>
-        <div><dt>minutos</dt><dd id="m">0</dd></div>
-        <div><dt>segundos</dt><dd id="s">0</dd></div>
-      </dl>
-      <p id="ym" class="soft"></p>
-    </div>
-
-    <div class="player" id="plsec" hidden>
-      <button class="pbtn" id="pbtn" type="button" aria-label="Reproducir"></button>
-      <div class="song">
-        <span class="song-t" id="songName">Nuestra canción</span>
-        <span class="song-a soft" id="songArtist"></span>
+        <div class="player" id="plsec" hidden>
+          <button class="pbtn" id="pbtn" type="button" aria-label="Reproducir"></button>
+          <div class="song">
+            <span class="song-t" id="songName">Nuestra canción</span>
+            <span class="song-a" id="songArtist"></span>
+          </div>
+          <label class="vol"><span class="sr">Volumen</span><input id="vol" name="volumen" type="range" min="0" max="100"></label>
+          <div class="bar" id="pbarWrap" role="slider" aria-label="Progreso de la canción" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="pbar"></i></div>
+        </div>
       </div>
-      <label class="vol"><span class="sr">Volumen</span><input id="vol" name="volumen" type="range" min="0" max="100"></label>
-      <div class="bar" id="pbarWrap" role="slider" aria-label="Progreso de la canción" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="pbar"></i></div>
     </div>
 
-    <div class="strip" id="strip" role="group" aria-label="Elegir foto" hidden></div>
+    <nav class="shortcuts" aria-label="Secciones">
+      <a href="#carta"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span>Carta</span></a>
+      <a href="#fotos"><svg class="ic" aria-hidden="true"><use href="#i-photos"/></svg><span>Fotos</span></a>
+      <a href="#lista-sec"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Lista</span></a>
+      <a href="#vales-sec"><svg class="ic" aria-hidden="true"><use href="#i-ticket"/></svg><span>Vales</span></a>
+      <a href="#murosec"><svg class="ic" aria-hidden="true"><use href="#i-wall"/></svg><span>Muro</span></a>
+    </nav>
   </section>
 
-  <section class="carta" id="carta" aria-labelledby="cartaT">
-    <div class="wrap carta-in">
-      <h2 id="cartaT">Una carta para <span id="rN"></span></h2>
-      <p class="carta-note">Escrita para que la leas con calma.</p>
-      <button class="ts-button on-dark" type="button" id="openLetter">Abrir la carta</button>
+  <section class="wrap" id="carta" aria-labelledby="cartaT">
+    <div class="panel frame-gold carta">
+      <div class="carta-copy">
+        <h2 id="cartaT" class="script">Una carta para <span id="rN" translate="no"></span></h2>
+        <p class="note">Escrita para que la leas con calma.</p>
+        <button class="ts-button" type="button" id="openLetter">Abrir la carta</button>
+      </div>
+      <div class="envelope" aria-hidden="true">
+        <svg viewBox="0 0 220 170">
+          <defs><radialGradient id="seal" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#e2384f"/><stop offset="1" stop-color="#7d1222"/></radialGradient></defs>
+          <rect x="14" y="34" width="192" height="122" rx="4" class="env-body"/>
+          <path d="M16 38l94 70 94-70" class="env-line"/>
+          <path d="M16 152l70-56M204 152l-70-56" class="env-line thin"/>
+          <path d="M14 38l96-30 96 30" class="env-line thin"/>
+          <circle cx="110" cy="104" r="21" fill="url(#seal)"/>
+          <path d="M110 113s-8-4.9-8-10.6a4.4 4.4 0 0 1 8-2.5 4.4 4.4 0 0 1 8 2.5c0 5.7-8 10.6-8 10.6z" fill="none" stroke="#f3d9a4" stroke-width="1.5"/>
+        </svg>
+      </div>
     </div>
   </section>
 
-  <section class="wrap split" aria-labelledby="amaT">
-    <div class="copy">
-      <h2 id="amaT" class="kicker"></h2>
+  <section class="wrap" id="fotos" aria-labelledby="fotosT">
+    <h2 id="fotosT" class="sr">Fotos</h2>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section class="wrap" aria-labelledby="amaT">
+    <div class="panel frame-gold center ama">
+      <h2 id="amaT" class="script"></h2>
       <p id="ama" class="quote pre"></p>
     </div>
-    <div class="ph" id="ph2"></div>
   </section>
 
-  <section class="wrap split rev" aria-labelledby="lugT">
-    <div class="copy">
-      <h2 id="lugT" class="kicker">Nuestros lugares</h2>
-      <ul class="places" id="lugares"></ul>
+  <section class="wrap center" aria-labelledby="lugT">
+    <h2 id="lugT" class="script">Nuestros lugares</h2>
+    <ul class="places" id="lugares"></ul>
+  </section>
+
+  <section class="wrap" id="lista-sec" aria-labelledby="listaT">
+    <div class="panel frame-gold split">
+      <div class="copy">
+        <h2 id="listaT" class="script">Nuestra lista</h2>
+        <p class="note">Cosas que quiero hacer contigo. Toca una cuando la consigamos.</p>
+        <div class="lprog" id="listaProg"></div>
+      </div>
+      <ul class="list" id="lista"></ul>
     </div>
-    <div class="ph" id="ph3"></div>
   </section>
-
-  <section class="wrap split list-sec" id="lista-sec" aria-labelledby="listaT">
-    <div class="copy">
-      <h2 id="listaT">Nuestra lista</h2>
-      <p class="soft">Cosas que quiero hacer contigo. Toca una cuando la consigamos.</p>
-      <div class="lprog" id="listaProg"></div>
-    </div>
-    <ul class="list" id="lista"></ul>
-  </section>
-
-  <div class="bleed"><div class="ph" id="ph4"></div></div>
 
   <section class="wrap" id="vales-sec" aria-labelledby="valesT">
-    <div class="head">
-      <h2 id="valesT">Vales de amor</h2>
-      <p class="soft">Canjéalos cuando quieras. Cada vale se puede usar una vez.</p>
+    <div class="center head">
+      <h2 id="valesT" class="script">Vales de amor</h2>
+      <p class="note">Canjéalos cuando quieras. Cada vale se puede usar una vez.</p>
     </div>
     <div class="vales" id="vales"></div>
   </section>
 
-  <section class="wrap split" aria-labelledby="ruletaT">
-    <div class="copy">
-      <h2 id="ruletaT">La ruleta</h2>
-      <p class="soft">Gírala y que decida el destino.</p>
-      <button class="ts-button" type="button" id="spin">Girar la ruleta</button>
-      <p class="hint" id="lastSpin" aria-live="polite"></p>
+  <section class="wrap" aria-labelledby="ruletaT">
+    <div class="panel frame-gold split ruleta">
+      <div class="copy">
+        <h2 id="ruletaT" class="script">La ruleta</h2>
+        <p class="note">Gírala y que decida el destino.</p>
+        <button class="ts-button" type="button" id="spin">Girar la ruleta</button>
+        <p class="hint" id="lastSpin" aria-live="polite"></p>
+      </div>
+      <div class="wheel"><div class="pin" aria-hidden="true"></div><div id="wh"></div></div>
     </div>
-    <div class="wheel"><div class="pin" aria-hidden="true"></div><div id="wh"></div></div>
   </section>
 
-  <section class="wrap split rev" aria-labelledby="q">
-    <div class="copy answer">
-      <h2 id="q"></h2>
-      <label for="resp" class="soft">Tu respuesta</label>
+  <section class="wrap" aria-labelledby="q">
+    <div class="panel frame-gold center answer">
+      <h2 id="q" class="question"></h2>
+      <label for="resp" class="caps">Tu respuesta</label>
       <textarea id="resp" name="respuesta" autocomplete="off" maxlength="5000" rows="4" placeholder="Escribe aquí lo que sientes…"></textarea>
       <button class="ts-button" type="button" id="saveResp">Guardar mi respuesta</button>
       <p class="hint" id="rok" aria-live="polite"></p>
     </div>
-    <div class="ph" id="ph5"></div>
   </section>
 
   <section class="wrap muro" id="murosec" aria-labelledby="muroT">
-    <div class="head">
-      <h2 id="muroT">Muro de mensajes</h2>
-      <p class="soft">Escríbeme cuando quieras. Te contestaré aquí.</p>
+    <div class="center head">
+      <h2 id="muroT" class="script">Muro de mensajes</h2>
+      <p class="note">Escríbeme cuando quieras. Te contestaré aquí.</p>
     </div>
-    <div class="wall" id="wall" aria-live="polite"><p class="empty">Cargando mensajes…</p></div>
+    <div class="wall frame-gold" id="wall" aria-live="polite"><p class="empty">Cargando mensajes…</p></div>
     <form class="composer" id="msgForm">
       <label for="msgText" class="sr">Tu mensaje</label>
       <textarea id="msgText" name="mensaje" autocomplete="off" maxlength="1000" rows="1" placeholder="Escribe un mensaje…" required></textarea>
       <button class="ts-button" id="msgBtn" type="submit">Enviar</button>
     </form>
-    <p class="hint" id="msgAs"></p>
+    <p class="hint center" id="msgAs"></p>
   </section>
 
-  <section class="wrap split closing-sec" aria-labelledby="cierre">
-    <div class="ph" id="ph6"></div>
-    <div class="copy">
-      <h2 id="cierre" class="closing pre"></h2>
-      <p class="firma">Con cariño, <b id="firma" translate="no"></b></p>
-    </div>
+  <section class="wrap center closing-sec" aria-labelledby="cierre">
+    <h2 id="cierre" class="closing pre"></h2>
+    <p class="firma">Con cariño, <b id="firma" translate="no"></b></p>
   </section>
 
-  <footer class="wrap">Hecho a mano para ti</footer>
+  <footer class="wrap"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Hecho a mano para ti</span><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></footer>
 </main>
 
 <button class="fab" id="fab" type="button" hidden>Editar</button>
@@ -159,7 +185,7 @@
   <article class="box sheet">
     <h2 id="lmT" class="sr">Carta</h2>
     <p id="lt" class="letter"></p>
-    <p class="sign">Con amor,<br><b id="lf"></b></p>
+    <p class="sign">Con amor,<br><b id="lf" translate="no"></b></p>
     <button class="ts-button" type="button" data-close="lm">Cerrar</button>
   </article>
 </div>
@@ -232,7 +258,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-<script src="js/config.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
