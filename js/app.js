@@ -689,6 +689,7 @@ function relTime(iso) {
 
 function renderWall() {
   const w = $("wall");
+  if (!w) return;
   $("msgAs").textContent = isOwner() ? `Escribes como ${cfg.n2}.` : "";
   if (!wallLoaded) return;
   if (!mensajes.length) { w.innerHTML = `<p class="empty">Todavía no hay mensajes. ¡Escribe el primero! ✨</p>`; return; }
@@ -702,7 +703,7 @@ function renderWall() {
 }
 
 async function loadWall() {
-  if (!store) return;
+  if (!store || !$("wall")) return;
   try { mensajes = await store.listMessages(); wallLoaded = true; renderWall(); }
   catch (e) {
     console.warn(e);
@@ -747,10 +748,12 @@ function bindEvents() {
   $("saveResp").addEventListener("click", saveResp);
   $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
   $("fab").addEventListener("click", requestEdit);
-  $("msgForm").addEventListener("submit", sendMsg);
-  $("msgText").addEventListener("input", autoGrow);
-  $("msgText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("msgForm").requestSubmit(); });
-  $("wall").addEventListener("click", (e) => { const b = e.target.closest("[data-delmsg]"); if (b) deleteMsg(b.dataset.delmsg); });
+  if ($("msgForm")) {
+    $("msgForm").addEventListener("submit", sendMsg);
+    $("msgText").addEventListener("input", autoGrow);
+    $("msgText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("msgForm").requestSubmit(); });
+    $("wall").addEventListener("click", (e) => { const b = e.target.closest("[data-delmsg]"); if (b) deleteMsg(b.dataset.delmsg); });
+  }
 
   $("pbtn").addEventListener("click", () => (audio.paused ? playMusic() : audio.pause()));
   $("pbarWrap").addEventListener("click", (e) => {
