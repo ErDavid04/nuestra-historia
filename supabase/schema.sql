@@ -140,3 +140,26 @@ end $$;
 
 revoke all on function public.dejar_mensaje(text) from public;
 grant execute on function public.dejar_mensaje(text) to anon, authenticated;
+
+-- 5) Marcar como conseguido un elemento de "Nuestra lista" (o desmarcarlo)
+create or replace function public.marcar_lista(item text, hecho boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e jsonb;
+begin
+  if item is null or length(item) > 300 then raise exception 'Elemento no válido'; end if;
+  update pagina p
+     set estado = jsonb_set(
+           coalesce(p.estado, '{}'::jsonb), '{hechos}',
+           case when hecho
+                then coalesce(p.estado->'hechos', '{}'::jsonb)
+                     || jsonb_build_object(item, coalesce(p.estado->'hechos'->item, to_jsonb(now())))
+                else coalesce(p.estado->'hechos', '{}'::jsonb) - item end),
+         updated_at = now()
+   where p.id = 'main' and coalesce(p.cfg->'lista', '[]'::jsonb) ? item
+  returning p.estado into e;
+  if e is null then raise exception 'Eso no está en la lista'; end if;
+  return e;
+end $$;
+
+revoke all on function public.marcar_lista(text, boolean) from public;
+grant execute on function public.marcar_lista(text, boolean) to anon, authenticated;

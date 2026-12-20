@@ -83,6 +83,12 @@ function createLocalStore() {
     async saveCfg(c) { if (!ls.set(K_CFG, c)) throw new Error("no queda espacio en el navegador"); },
     async saveEstado(e) { putEst(e); },
     async redeem(v) { const e = getEst(); if (!e.usados.includes(v)) e.usados.push(v); return putEst(e); },
+    async toggleItem(x, hecho) {
+      const e = getEst();
+      e.hechos = { ...(e.hechos || {}) };
+      if (hecho) e.hechos[x] = e.hechos[x] || now(); else delete e.hechos[x];
+      return putEst(e);
+    },
     async answer(t) { return putEst({ ...getEst(), respuesta: t, respuesta_at: now() }); },
     async spin(o) { return putEst({ ...getEst(), ruleta: o, ruleta_at: now() }); },
     async upload(blob, kind) {
@@ -132,6 +138,7 @@ function createRemoteStore(client) {
     saveCfg: (c) => update({ cfg: c }),
     saveEstado: (e) => update({ estado: e }),
     redeem: (v) => rpc("canjear_vale", { vale: v }),
+    toggleItem: (x, hecho) => rpc("marcar_lista", { item: x, hecho }),
     answer: (t) => rpc("guardar_respuesta", { texto: t }),
     spin: (o) => rpc("guardar_ruleta", { opcion: o }),
     async upload(blob, kind, ext) {
@@ -219,7 +226,7 @@ function render() {
   $("cierre").textContent = c.cierre;
   $("firma").textContent = c.n2;
   $("lugares").innerHTML = c.lugares.map((x) => `<span class="chip">📍 ${esc(x)}</span>`).join("");
-  $("lista").innerHTML = c.lista.map((x) => `<li>${esc(x)}</li>`).join("");
+  renderLista();
   renderVales();
   buildWheel();
   renderAnswerBox();
@@ -244,6 +251,32 @@ async function renderPhotos() {
     el.innerHTML = `<button class="photo-btn" type="button" aria-label="Ver foto ${i + 1} en grande"><img class="photo" src="${esc(url)}" alt="Foto ${i + 1}" loading="lazy" decoding="async"></button>`;
     el.firstChild.addEventListener("click", () => openLightbox(url));
   }));
+}
+
+const fmtDay = (iso) => { try { return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }); } catch { return ""; } };
+function renderLista() {
+  const h = estado.hechos || {}, items = cfg.lista, n = items.filter((x) => h[x]).length;
+  $("lista").innerHTML = items.map((x, i) => {
+    const d = h[x];
+    return `<li class="${d ? "done" : ""}"><button type="button" class="chk" data-item="${i}" aria-pressed="${!!d}"><span class="cbox" aria-hidden="true">${d ? "✓" : ""}</span><span class="txt"><span class="t">${esc(x)}</span>${d ? `<small>Conseguido el ${esc(fmtDay(d))}</small>` : ""}</span></button></li>`;
+  }).join("");
+  $("listaProg").innerHTML = items.length
+    ? `<span>${n} de ${items.length} conseguidas${n === items.length ? " 🎉" : ""}</span><div class="prog"><i style="width:${(n / items.length) * 100}%"></i></div>`
+    : "";
+}
+
+async function toggleItem(i) {
+  const x = cfg.lista[i];
+  if (!x || !store) return;
+  const h = { ...(estado.hechos || {}) }, was = !!h[x];
+  if (was && !confirm(`¿Desmarcar «${x}»?`)) return;
+  const prev = estado;
+  if (was) delete h[x]; else h[x] = now();
+  estado = { ...estado, hechos: h };
+  renderLista();
+  if (!was) confetti(28);
+  try { estado = { usados: [], ...(await store.toggleItem(x, !was)) }; renderLista(); }
+  catch (e) { estado = prev; renderLista(); toast("No se pudo guardar: " + errMsg(e), "error"); }
 }
 
 function renderVales() {
@@ -468,6 +501,8 @@ function renderAnswers() {
     : `<p>Todavía no ha respondido a la pregunta.</p>`);
   if (e.ruleta) out.push(`<p><b>Ruleta:</b> ${esc(e.ruleta)}${e.ruleta_at ? ` · ${esc(fmtDate(e.ruleta_at))}` : ""}</p>`);
   const u = e.usados || [];
+  const hh = Object.keys(e.hechos || {});
+  out.push(`<p><b>Lista conseguida:</b> ${hh.length ? hh.map(esc).join(", ") : "nada todavía"}</p>`);
   out.push(`<p><b>Vales canjeados:</b> ${u.length ? u.map(esc).join(", ") : "ninguno todavía"}</p>`);
   $("answers").innerHTML = out.join("");
 }
@@ -564,9 +599,11 @@ async function saveEditor() {
     hadCfg = true;
     if (store.remote) ls.set(CACHE_KEY, { cfg: draft, estado });
     // Los vales canjeados se recuerdan por su texto: si borras uno, se limpia.
+    // Igual con lo conseguido de la lista.
     const valid = (estado.usados || []).filter((v) => cfg.vales.includes(v));
-    if (valid.length !== (estado.usados || []).length) {
-      estado = { ...estado, usados: valid };
+    const hechos = Object.fromEntries(Object.entries(estado.hechos || {}).filter(([k]) => cfg.lista.includes(k)));
+    if (valid.length !== (estado.usados || []).length || Object.keys(hechos).length !== Object.keys(estado.hechos || {}).length) {
+      estado = { ...estado, usados: valid, hechos };
       await store.saveEstado(estado).catch(() => {});
     }
     closeModal("ed");
@@ -746,6 +783,7 @@ function bindEvents() {
   $("openLetter").addEventListener("click", () => { $("lt").textContent = cfg.carta; $("lf").textContent = cfg.n2; openModal("lm"); });
   $("spin").addEventListener("click", spin);
   $("saveResp").addEventListener("click", saveResp);
+  $("lista").addEventListener("click", (e) => { const b = e.target.closest("[data-item]"); if (b) toggleItem(+b.dataset.item); });
   $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
   $("fab").addEventListener("click", requestEdit);
   if ($("msgForm")) {

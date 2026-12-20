@@ -164,3 +164,18 @@ footer{text-align:center;color:var(--soft);font:13px var(--ui);padding:20px 20px
 .composer{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
 .composer textarea{flex:1;font:16px Georgia,serif;padding:11px 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none;min-height:46px;max-height:160px;line-height:1.4}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ===== Lista marcable ===== */
+.list li{padding:0}
+.list li::before{content:none}
+.chk{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;background:none;border:0;cursor:pointer;text-align:left;font:inherit;color:inherit;border-radius:10px}
+.chk:hover{background:color-mix(in srgb,var(--rose2) 35%,transparent)}
+.chk .cbox{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--rose);display:grid;place-items:center;color:#fff;font:700 15px var(--ui);transition:background .25s,transform .25s}
+.chk .txt{flex:1;transition:color .25s}
+.chk small{display:block;font:12px var(--ui);color:var(--rose)}
+li.done .cbox{background:var(--rose);transform:scale(1.08)}
+li.done .txt{color:var(--soft)}
+li.done .t{text-decoration:line-through;text-decoration-color:var(--rose)}
+.lprog{font:13px var(--ui);color:var(--soft);margin:-6px auto 14px;max-width:320px}
+.prog{height:6px;border-radius:9px;background:var(--rose2);overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;background:var(--rose);transition:width .5s ease}
