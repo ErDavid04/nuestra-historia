@@ -218,14 +218,14 @@ function render() {
   const c = cfg;
   $("gN").textContent = c.n1;
   $("rN").textContent = c.n1;
-  $("title").innerHTML = `${esc(c.n2)} <span class="amp">&amp;</span> ${esc(c.n1)}`;
+  $("title").innerHTML = `${esc(c.n2)} <span class="amp">&amp;</span><br>${esc(c.n1)}`;
   document.title = `${c.n2} & ${c.n1} · Nuestra historia`;
   $("amaT").textContent = c.amaT;
   $("ama").textContent = c.ama;
   $("q").textContent = c.pregunta;
   $("cierre").textContent = c.cierre;
   $("firma").textContent = c.n2;
-  $("lugares").innerHTML = c.lugares.map((x) => `<span class="chip">📍 ${esc(x)}</span>`).join("");
+  $("lugares").innerHTML = c.lugares.map((x) => `<li>${esc(x)}</li>`).join("");
   renderLista();
   renderVales();
   buildWheel();
@@ -243,25 +243,49 @@ function renderAnswerBox() {
   $("lastSpin").textContent = estado.ruleta ? `Última vez salió: ${estado.ruleta}` : "";
 }
 
+const photoHtml = (url, n, eager) => `<button class="photo-btn" type="button" aria-label="Ver la foto ${n} en grande"><img class="photo" src="${esc(url)}" width="1200" height="1500" alt="Foto ${n} de ${esc(cfg.n2)} y ${esc(cfg.n1)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></button>`;
+let heroList = [], heroIdx = 0;
 async function renderPhotos() {
-  await Promise.all(cfg.photos.map(async (ref, i) => {
+  const urls = await Promise.all(cfg.photos.map((ref) => (ref ? resolve(ref) : "")));
+  urls.forEach((url, i) => {
+    if (i === 0) return;
     const el = $(`ph${i + 1}`);
-    const url = ref ? await resolve(ref) : "";
+    if (!el) return;
     if (!url) { el.innerHTML = ""; return; }
-    el.innerHTML = `<button class="photo-btn" type="button" aria-label="Ver foto ${i + 1} en grande"><img class="photo" src="${esc(url)}" alt="Foto ${i + 1}" loading="lazy" decoding="async"></button>`;
-    el.firstChild.addEventListener("click", () => openLightbox(url));
-  }));
+    el.innerHTML = photoHtml(url, i + 1, false);
+    el.firstChild.addEventListener("click", () => openLightbox(url, `Foto ${i + 1} de ${cfg.n2} y ${cfg.n1}`));
+  });
+  // Portada: la foto grande y la tira con todas las fotos
+  heroList = urls.map((url, i) => ({ url, n: i + 1 })).filter((x) => x.url);
+  if (heroIdx >= heroList.length) heroIdx = 0;
+  showHero(heroIdx);
+  const strip = $("strip");
+  strip.hidden = heroList.length < 2;
+  strip.innerHTML = heroList.map((x, k) => `<button type="button" class="thumb" data-thumb="${k}" aria-pressed="${k === heroIdx}" aria-label="Mostrar la foto ${x.n}"><img src="${esc(x.url)}" width="64" height="80" alt="" loading="lazy" decoding="async"></button>`).join("");
+}
+function showHero(k) {
+  const el = $("ph1"), x = heroList[k];
+  if (!x) { el.innerHTML = ""; return; }
+  heroIdx = k;
+  const img = el.querySelector("img");
+  if (img) { img.src = x.url; img.alt = `Foto ${x.n} de ${cfg.n2} y ${cfg.n1}`; el.firstChild.setAttribute("aria-label", `Ver la foto ${x.n} en grande`); }
+  else {
+    el.innerHTML = photoHtml(x.url, x.n, true);
+    el.firstChild.addEventListener("click", () => openLightbox(heroList[heroIdx].url, `Foto ${heroList[heroIdx].n} de ${cfg.n2} y ${cfg.n1}`));
+  }
+  $("strip").querySelectorAll("[data-thumb]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.thumb === k)));
 }
 
 const fmtDay = (iso) => { try { return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }); } catch { return ""; } };
+const CHECK = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 function renderLista() {
   const h = estado.hechos || {}, items = cfg.lista, n = items.filter((x) => h[x]).length;
   $("lista").innerHTML = items.map((x, i) => {
     const d = h[x];
-    return `<li class="${d ? "done" : ""}"><button type="button" class="chk" data-item="${i}" aria-pressed="${!!d}"><span class="cbox" aria-hidden="true">${d ? "✓" : ""}</span><span class="txt"><span class="t">${esc(x)}</span>${d ? `<small>Conseguido el ${esc(fmtDay(d))}</small>` : ""}</span></button></li>`;
+    return `<li class="${d ? "done" : ""}"><button type="button" class="chk" data-item="${i}" aria-pressed="${!!d}"><span class="cbox" aria-hidden="true">${d ? CHECK : ""}</span><span class="txt"><span class="t">${esc(x)}</span>${d ? `<small>Conseguido el ${esc(fmtDay(d))}</small>` : ""}</span></button></li>`;
   }).join("");
   $("listaProg").innerHTML = items.length
-    ? `<span>${n} de ${items.length} conseguidas${n === items.length ? " 🎉" : ""}</span><div class="prog"><i style="width:${(n / items.length) * 100}%"></i></div>`
+    ? `<span><b>${n} de ${items.length}</b> ${n === items.length ? "conseguidas. Todas." : "conseguidas"}</span><div class="prog" role="progressbar" aria-label="Objetivos conseguidos" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${n}"><i style="width:${(n / items.length) * 100}%"></i></div>`
     : "";
 }
 
@@ -283,7 +307,7 @@ function renderVales() {
   const used = new Set(estado.usados || []);
   $("vales").innerHTML = cfg.vales.map((v, i) => {
     const u = used.has(v);
-    return `<div class="vale${u ? " u" : ""}"><span>🎟️ ${esc(v)}</span><button class="btn g" type="button" data-vale="${i}"${u ? " disabled" : ""}>${u ? "Usado" : "Canjear"}</button></div>`;
+    return `<div class="vale${u ? " u" : ""}"><span class="vt">${esc(v)}</span><span class="vs"><button class="vb" type="button" data-vale="${i}"${u ? " disabled" : ""} aria-label="${u ? "Ya canjeado" : "Canjear"}: ${esc(v)}">${u ? "Canjeado" : "Canjear"}</button></span></div>`;
   }).join("");
 }
 
@@ -302,10 +326,10 @@ async function redeem(i) {
 /* ---------- Contador ---------- */
 function tick() {
   const set = (d, h, m, s) => { $("d").textContent = d; $("h").textContent = h; $("m").textContent = m; $("s").textContent = s; };
-  if (!cfg.start) { set(0, 0, 0, 0); $("ym").textContent = store ? "Configura la fecha en ✏️ Editar" : ""; return; }
+  if (!cfg.start) { set(0, 0, 0, 0); $("ym").textContent = store ? "Configura la fecha en Editar" : ""; return; }
   const t0 = new Date(cfg.start), n = new Date(), ms = n - t0;
   if (isNaN(ms)) return;
-  if (ms < 0) { set(0, 0, 0, 0); $("ym").textContent = "Nuestra historia está a punto de empezar 💫"; return; }
+  if (ms < 0) { set(0, 0, 0, 0); $("ym").textContent = "Nuestra historia está a punto de empezar."; return; }
   set(Math.floor(ms / 864e5), Math.floor(ms / 36e5) % 24, Math.floor(ms / 6e4) % 60, Math.floor(ms / 1e3) % 60);
   let y = n.getFullYear() - t0.getFullYear(), mo = n.getMonth() - t0.getMonth();
   if (n.getDate() < t0.getDate()) mo--;
@@ -313,7 +337,7 @@ function tick() {
   const parts = [];
   if (y > 0) parts.push(`${y} ${y === 1 ? "año" : "años"}`);
   parts.push(`${mo} ${mo === 1 ? "mes" : "meses"}`);
-  $("ym").textContent = `${parts.join(" y ")} de nosotros`;
+  $("ym").textContent = `${parts.join(" y ")} de nosotros, desde el ${fmtDay(cfg.start)}.`;
 }
 
 /* ---------- Ruleta ---------- */
@@ -321,7 +345,7 @@ let rot = 0, opts = [];
 function buildWheel() {
   opts = cfg.ruleta.slice(0, 8);
   if (opts.length < 2) opts = ["Cena", "Paseo"];
-  const n = opts.length, seg = 360 / n, cols = ["#e05a77", "#f08fa3", "#c9425f", "#f4a6b6"];
+  const n = opts.length, seg = 360 / n, cols = ["#a8452b", "#1f3a2c", "#7a5a35", "#2b2621"];
   const color = (i) => cols[i > 0 && i === n - 1 && i % 4 === 0 ? 1 : i % 4]; // evita que el último y el primero coincidan
   $("wh").style.background = `conic-gradient(${opts.map((_, i) => `${color(i)} ${i * seg}deg ${(i + 1) * seg}deg`).join(",")})`;
   $("wh").innerHTML = opts.map((o, i) => `<i style="transform:rotate(${i * seg + seg / 2}deg)"><b>${esc(o)}</b></i>`).join("");
@@ -333,7 +357,7 @@ function spin() {
   btn.disabled = true;
   setTimeout(() => {
     const a = (360 - (rot % 360)) % 360, opt = opts[Math.floor(a / seg) % n];
-    $("rs").textContent = `${opt} — ya no hay marcha atrás 😌`;
+    $("rs").textContent = `${opt}. Ya no hay marcha atrás.`;
     openModal("rm");
     btn.disabled = false;
     confetti(30);
@@ -367,12 +391,14 @@ async function renderMusic() {
   const a = cfg.audio;
   if (!a) { $("plsec").hidden = true; audio.pause(); audio.removeAttribute("src"); audioRef = null; return; }
   $("plsec").hidden = false;
-  $("songName").textContent = (a.name || "").replace(/\.[^.]+$/, "") || "Nuestra canción";
+  const full = (a.name || "").replace(/\.[^.]+$/, "").trim(), cut = full.indexOf(" - ");
+  $("songName").textContent = (cut > 0 ? full.slice(cut + 3) : full) || "Nuestra canción";
+  $("songArtist").textContent = cut > 0 ? full.slice(0, cut) : "Nuestra canción";
   if (audioRef !== a.ref) { audioRef = a.ref; audio.src = await resolve(a.ref); }
 }
 function playMusic() { if (audio.src) audio.play().catch(() => {}); }
 function playerUi() {
-  $("pbtn").textContent = audio.paused ? "▶" : "⏸";
+  $("pbtn").innerHTML = audio.paused ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3.5v14H5zM11.5 3H15v14h-3.5z"/></svg>';
   $("pbtn").setAttribute("aria-label", audio.paused ? "Reproducir" : "Pausar");
   const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
   $("pbar").style.width = pct + "%";
@@ -398,7 +424,7 @@ function closeModal(id) {
   if (!document.querySelector(".mod.on")) document.body.style.overflow = "";
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 }
-function openLightbox(url) { $("lbImg").src = url; openModal("lb"); }
+function openLightbox(url, alt = "") { $("lbImg").src = url; $("lbImg").alt = alt; openModal("lb"); }
 
 function toast(text, type = "ok") {
   if ([...$("toasts").children].some((x) => x.textContent === text)) return;
@@ -413,30 +439,17 @@ function toast(text, type = "ok") {
 
 function confetti(n) {
   if (reduceMotion) return;
-  const c = ["#e05a77", "#f6c9d3", "#ffd166", "#f27b95"], ch = ["♥", "💖", "✨", "🌸"];
+  const c = ["#a8452b", "#1f3a2c", "#d9a27e", "#e8dccb", "#7a5a35"];
   for (let i = 0; i < n; i++) {
     const e = document.createElement("div");
     e.className = "cf";
-    e.textContent = ch[i % 4];
     e.style.left = Math.random() * 100 + "vw";
-    e.style.fontSize = 12 + Math.random() * 18 + "px";
-    e.style.color = c[i % 4];
-    e.style.animationDuration = 2 + Math.random() * 2.5 + "s";
+    e.style.background = c[i % c.length];
+    e.style.setProperty("--dx", (Math.random() - 0.5) * 30 + "vw");
+    e.style.animationDuration = 2.2 + Math.random() * 2.2 + "s";
+    e.style.animationDelay = Math.random() * 0.25 + "s";
     document.body.appendChild(e);
-    setTimeout(() => e.remove(), 5000);
-  }
-}
-function floaters() {
-  if (reduceMotion) return;
-  const f = $("fl");
-  for (let i = 0; i < 16; i++) {
-    const s = document.createElement("span");
-    s.textContent = ["♥", "✿", "♡"][i % 3];
-    s.style.left = Math.random() * 100 + "%";
-    s.style.fontSize = 12 + Math.random() * 20 + "px";
-    s.style.animationDuration = 14 + Math.random() * 14 + "s";
-    s.style.animationDelay = -Math.random() * 20 + "s";
-    f.appendChild(s);
+    setTimeout(() => e.remove(), 5200);
   }
 }
 
@@ -444,7 +457,7 @@ function openGate() {
   const g = $("gate");
   if (g.disabled) return;
   playMusic();
-  g.style.opacity = 0;
+  g.classList.add("out");
   setTimeout(() => (g.hidden = true), 700);
   confetti(24);
 }
@@ -729,7 +742,7 @@ function renderWall() {
   if (!w) return;
   $("msgAs").textContent = isOwner() ? `Escribes como ${cfg.n2}.` : "";
   if (!wallLoaded) return;
-  if (!mensajes.length) { w.innerHTML = `<p class="empty">Todavía no hay mensajes. ¡Escribe el primero! ✨</p>`; return; }
+  if (!mensajes.length) { w.innerHTML = `<p class="empty">Todavía no hay mensajes. Escribe el primero.</p>`; return; }
   const atBottom = w.scrollHeight - w.scrollTop - w.clientHeight < 40;
   const del = canDelete();
   w.innerHTML = mensajes.map((m) => {
@@ -786,6 +799,7 @@ function bindEvents() {
   $("lista").addEventListener("click", (e) => { const b = e.target.closest("[data-item]"); if (b) toggleItem(+b.dataset.item); });
   $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
   $("fab").addEventListener("click", requestEdit);
+  $("strip").addEventListener("click", (e) => { const b = e.target.closest("[data-thumb]"); if (b) showHero(+b.dataset.thumb); });
   if ($("msgForm")) {
     $("msgForm").addEventListener("submit", sendMsg);
     $("msgText").addEventListener("input", autoGrow);
@@ -841,6 +855,8 @@ function bindEvents() {
     const c = t.closest && t.closest("[data-close]");
     if (c) closeModal(c.dataset.close);
   });
+  // Avisar antes de salir con el editor abierto (cambios sin guardar)
+  window.addEventListener("beforeunload", (e) => { if ($("ed").classList.contains("on")) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("hashchange", () => { updateFab(); if (location.hash === "#editar") requestEdit(); });
   // Si vuelve a la pestaña, recargar datos (por si se han cambiado desde otro dispositivo)
   document.addEventListener("visibilitychange", async () => {
@@ -855,11 +871,11 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
-  floaters();
   try { store = await initBackend(); }
   catch (e) { toast(errMsg(e), "error"); store = null; }
   await refresh();
   render();
+  playerUi();
   loadWall();
   setInterval(tick, 1000);
   updateFab();
