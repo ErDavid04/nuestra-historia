@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://remdeqrimeliapgkjxcn.supabase.co" crossorigin>
 <link rel="preload" href="fonts/pinyon-script-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/fonts.css?v=6">
-<link rel="stylesheet" href="css/styles.css?v=6">
+<link rel="stylesheet" href="css/fonts.css?v=7">
+<link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
 <a class="skip" href="#inicio">Saltar al contenido</a>
@@ -134,7 +134,7 @@
   </section>
 
   <section class="wrap" aria-labelledby="ruletaT">
-    <div class="panel frame-gold split ruleta">
+    <div class="panel frame-gold ruleta">
       <div class="copy">
         <h2 id="ruletaT" class="script">La ruleta</h2>
         <p class="note">Gírala y que decida el destino.</p>
@@ -142,6 +142,7 @@
         <p class="hint" id="lastSpin" aria-live="polite"></p>
       </div>
       <div class="wheel"><div class="pin" aria-hidden="true"></div><div id="wh"></div></div>
+      <div class="odds" id="odds" aria-label="Lo que puede salir"></div>
     </div>
   </section>
 
@@ -192,9 +193,11 @@
 
 <!-- Resultado ruleta -->
 <div class="mod" id="rm" data-dismiss role="dialog" aria-modal="true" aria-labelledby="rmT">
-  <div class="box">
-    <h2 id="rmT">Es una cita</h2>
+  <div class="box result" id="rmBox">
+    <p class="stamp" id="rmK"></p>
+    <h2 id="rmT">Te ha tocado</h2>
     <p id="rs" class="rs"></p>
+    <p class="hint" id="rmV"></p>
     <button class="ts-button" type="button" data-close="rm">Cerrar</button>
   </div>
 </div>
@@ -224,7 +227,8 @@
     <p class="hint" id="modeHint"></p>
 
     <details class="answers" open><summary>Lo que ha respondido</summary><div id="answers"></div>
-      <button class="ts-button ghost sm" type="button" id="resetVales">Reiniciar vales canjeados</button></details>
+      <button class="ts-button ghost sm" type="button" id="resetVales">Reiniciar vales canjeados</button>
+      <button class="ts-button ghost sm" type="button" id="resetSpin">Permitir otra tirada hoy</button></details>
 
     <label for="e_n1">Su nombre (quien recibe)</label><input id="e_n1" maxlength="60" autocomplete="off">
     <label for="e_n2">Tu nombre</label><input id="e_n2" maxlength="60" autocomplete="off">
@@ -239,8 +243,10 @@
     <label for="e_amaT">Lo que más amo (título y texto)</label><input id="e_amaT" autocomplete="off"><textarea id="e_ama" style="margin-top:6px" aria-label="Texto de lo que más amo"></textarea>
     <label for="e_lugares">Nuestros lugares <span class="opt">· uno por línea</span></label><textarea id="e_lugares"></textarea>
     <label for="e_lista">Nuestra lista <span class="opt">· uno por línea</span></label><textarea id="e_lista"></textarea>
-    <label for="e_vales">Vales de amor <span class="opt">· uno por línea</span></label><textarea id="e_vales"></textarea>
-    <label for="e_ruleta">Opciones de la ruleta <span class="opt">· de 2 a 8, una por línea</span></label><textarea id="e_ruleta"></textarea>
+    <label for="e_vales">Vales de amor fijos <span class="opt">· opcional, uno por línea</span></label><textarea id="e_vales"></textarea>
+    <p class="hint">Los vales que gana en la ruleta se añaden solos.</p>
+    <label for="e_ruleta">Opciones de la ruleta <span class="opt">· de 2 a 16, una por línea</span></label><textarea id="e_ruleta" class="tall"></textarea>
+    <p class="hint">Formato: <code>texto | suerte | buena, regular o mala</code>. Más suerte, más fácil que salga. Añade <code>| sin vale</code> si no debe guardarse como vale.</p>
     <label for="e_pregunta">Pregunta final</label><input id="e_pregunta" autocomplete="off">
     <label for="e_cierre">Frase de cierre</label><textarea id="e_cierre" style="min-height:70px"></textarea>
 
@@ -258,7 +264,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

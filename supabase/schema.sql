@@ -61,23 +61,8 @@ begin
   return e;
 end $$;
 
--- Guardar el resultado de la ruleta (solo opciones que existan)
-create or replace function public.guardar_ruleta(opcion text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare e jsonb;
-begin
-  if opcion is null or length(opcion) > 300 then raise exception 'Opción no válida'; end if;
-  update pagina
-     set estado = coalesce(estado, '{}'::jsonb) || jsonb_build_object('ruleta', opcion, 'ruleta_at', now()),
-         updated_at = now()
-   where id = 'main' and coalesce(cfg->'ruleta', '[]'::jsonb) ? opcion
-  returning estado into e;
-  if e is null then raise exception 'Esa opción no existe'; end if;
-  return e;
-end $$;
-
-revoke all on function public.canjear_vale(text), public.guardar_respuesta(text), public.guardar_ruleta(text) from public;
-grant execute on function public.canjear_vale(text), public.guardar_respuesta(text), public.guardar_ruleta(text) to anon, authenticated;
+revoke all on function public.canjear_vale(text), public.guardar_respuesta(text) from public;
+grant execute on function public.canjear_vale(text), public.guardar_respuesta(text) to anon, authenticated;
 
 -- 3) Almacén de fotos y canción (lectura pública, subida solo con sesión)
 insert into storage.buckets (id, name, public, file_size_limit)
@@ -163,3 +148,82 @@ end $$;
 
 revoke all on function public.marcar_lista(text, boolean) from public;
 grant execute on function public.marcar_lista(text, boolean) to anon, authenticated;
+
+-- 6) Ruleta con suerte: una tirada al día y el premio se guarda como vale
+-- Cada opción de cfg.ruleta es "Texto | peso | tipo" (tipo: buena, regular o mala).
+-- Añade "| sin vale" al final para que esa opción no se convierta en vale.
+create or replace function public.ruleta_opcion(linea text)
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object(
+    'texto', trim(split_part(linea, '|', 1)),
+    'peso',  case when trim(split_part(linea, '|', 2)) ~ '^[0-9]{1,3}([.,][0-9]+)?$'
+                  then least(100, replace(trim(split_part(linea, '|', 2)), ',', '.')::numeric) else 1 end,
+    'tipo',  case when lower(trim(split_part(linea, '|', 3))) in ('buena', 'regular', 'mala')
+                  then lower(trim(split_part(linea, '|', 3))) else 'buena' end,
+    'vale',  lower(trim(split_part(linea, '|', 4))) <> 'sin vale')
+$$;
+
+create or replace function public.girar_ruleta()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  p pagina%rowtype;
+  hoy text := to_char(now() at time zone 'Europe/Madrid', 'YYYY-MM-DD');
+  prueba boolean := auth.uid() is not null;  -- con sesión (Davii) es una tirada de prueba: no se guarda
+  ops jsonb := '[]'::jsonb; o jsonb; total numeric := 0; r numeric; acc numeric := 0;
+  idx int := null; i int; e jsonb;
+begin
+  select * into p from pagina where id = 'main' for update;
+  if not found then raise exception 'Página no encontrada'; end if;
+  if not prueba and p.estado->>'ruleta_dia' = hoy then
+    raise exception 'Hoy ya has girado la ruleta. Vuelve mañana';
+  end if;
+  for i in 0 .. coalesce(jsonb_array_length(p.cfg->'ruleta'), 0) - 1 loop
+    ops := ops || jsonb_build_array(ruleta_opcion(p.cfg->'ruleta'->>i));
+  end loop;
+  select coalesce(sum((x->>'peso')::numeric), 0) into total from jsonb_array_elements(ops) x;
+  if total <= 0 or jsonb_array_length(ops) < 2 then raise exception 'La ruleta no tiene opciones'; end if;
+  r := random() * total;
+  for i in 0 .. jsonb_array_length(ops) - 1 loop
+    acc := acc + (ops->i->>'peso')::numeric;
+    if r < acc and (ops->i->>'peso')::numeric > 0 then idx := i; exit; end if;
+  end loop;
+  if idx is null then idx := jsonb_array_length(ops) - 1; end if;
+  o := ops->idx;
+  e := p.estado;
+  if not prueba then
+    e := coalesce(e, '{}'::jsonb) || jsonb_build_object(
+      'ruleta', o->>'texto', 'ruleta_tipo', o->>'tipo', 'ruleta_at', now(), 'ruleta_dia', hoy);
+    if (o->>'vale')::boolean and coalesce(jsonb_array_length(e->'premios'), 0) < 1000 then
+      e := jsonb_set(e, '{premios}', coalesce(e->'premios', '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+        'id', gen_random_uuid()::text, 't', o->>'texto', 'k', o->>'tipo', 'at', now())));
+    end if;
+    update pagina set estado = e, updated_at = now() where id = 'main';
+  end if;
+  return jsonb_build_object('indice', idx, 'texto', o->>'texto', 'tipo', o->>'tipo',
+                            'vale', (o->>'vale')::boolean, 'prueba', prueba, 'estado', e);
+end $$;
+
+-- Canjear un vale ganado en la ruleta (por su id)
+create or replace function public.canjear_premio(pid text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e jsonb;
+begin
+  if pid is null or length(pid) > 64 then raise exception 'Vale no válido'; end if;
+  update pagina p
+     set estado = jsonb_set(p.estado, '{premios}', (
+           select jsonb_agg(case when x->>'id' = pid and x->>'u' is null
+                                 then x || jsonb_build_object('u', now()) else x end order by n)
+             from jsonb_array_elements(p.estado->'premios') with ordinality t(x, n))),
+         updated_at = now()
+   where p.id = 'main'
+     and exists (select 1 from jsonb_array_elements(coalesce(p.estado->'premios', '[]'::jsonb)) x where x->>'id' = pid)
+  returning p.estado into e;
+  if e is null then raise exception 'Ese vale no existe'; end if;
+  return e;
+end $$;
+
+revoke all on function public.ruleta_opcion(text), public.girar_ruleta(), public.canjear_premio(text) from public;
+grant execute on function public.girar_ruleta(), public.canjear_premio(text) to anon, authenticated;
+
+-- La ruleta ya no acepta resultados elegidos por el navegador
+drop function if exists public.guardar_ruleta(text);

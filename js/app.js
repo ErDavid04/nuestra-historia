@@ -25,8 +25,8 @@ const DEF = {
   ama: "Nuestras sonrisas, el humor que compartimos, la forma en que nos queremos…",
   lugares: ["Donde nos conocimos", "Nuestro sitio favorito", "De viaje"],
   lista: ["Viajar juntos", "Ver el amanecer", "Una escapada de fin de semana", "Un concierto", "Cocinar juntos"],
-  vales: ["Vale por un beso", "Vale por un abrazo fuerte", "Vale por un masaje", "Vale por la película que elijas", "Vale por desayuno en la cama", "Vale por una noche sin teléfono", "Vale por 30 minutos de mimos", "Vale por elegir la playlist"],
-  ruleta: ["Cena en casa", "Paseo al atardecer", "Cine", "Escapada"],
+  vales: [],
+  ruleta: ["Un beso de 10 segundos | 5 | buena", "Un abrazo de 1 minuto | 5 | buena", "Cena en casa | 3 | buena", "Mañana vuelves a tirar | 2 | regular | sin vale", "Hoy invitas tú | 2 | mala"],
   pregunta: "¿A dónde me llevarías en nuestro primer viaje?",
   cierre: "Por todo\nlo que somos.\nTe amo.",
   photos: [],
@@ -50,6 +50,17 @@ function normalize(c) {
   return o;
 }
 const now = () => new Date().toISOString();
+
+/* Ruleta: cada opción es "texto | suerte | tipo [| sin vale]" (igual que en la base de datos) */
+const TIPOS = { buena: "Buena suerte", regular: "Regular", mala: "Mala suerte" };
+function parseOpt(line) {
+  const [t = "", w = "", k = "", v = ""] = String(line).split("|").map((x) => x.trim());
+  const n = /^[0-9]{1,3}([.,][0-9]+)?$/.test(w) ? Math.min(100, parseFloat(w.replace(",", "."))) : 1;
+  const tipo = ["buena", "regular", "mala"].includes(k.toLowerCase()) ? k.toLowerCase() : "buena";
+  return { texto: t, peso: n, tipo, vale: v.toLowerCase() !== "sin vale" };
+}
+const todayMadrid = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+const spunToday = () => estado.ruleta_dia === todayMadrid();
 const resolve = (ref) => (store ? store.resolve(ref) : Promise.resolve(ref || ""));
 
 /* ============================================================
@@ -90,7 +101,23 @@ function createLocalStore() {
       return putEst(e);
     },
     async answer(t) { return putEst({ ...getEst(), respuesta: t, respuesta_at: now() }); },
-    async spin(o) { return putEst({ ...getEst(), ruleta: o, ruleta_at: now() }); },
+    async spin() {
+      const e = getEst(), hoy = todayMadrid();
+      if (e.ruleta_dia === hoy) throw new Error("Hoy ya has girado la ruleta. Vuelve mañana");
+      const ops = (normalize(ls.get(K_CFG)).ruleta).map(parseOpt);
+      const total = ops.reduce((a, o) => a + o.peso, 0);
+      let r = Math.random() * total, idx = ops.length - 1;
+      for (let i = 0; i < ops.length; i++) { r -= ops[i].peso; if (r < 0 && ops[i].peso > 0) { idx = i; break; } }
+      const o = ops[idx];
+      const n = { ...e, ruleta: o.texto, ruleta_tipo: o.tipo, ruleta_at: now(), ruleta_dia: hoy };
+      if (o.vale) n.premios = [...(e.premios || []), { id: Math.random().toString(36).slice(2), t: o.texto, k: o.tipo, at: now() }];
+      return { indice: idx, texto: o.texto, tipo: o.tipo, vale: o.vale, prueba: false, estado: putEst(n) };
+    },
+    async redeemPremio(id) {
+      const e = getEst();
+      e.premios = (e.premios || []).map((x) => (x.id === id && !x.u ? { ...x, u: now() } : x));
+      return putEst(e);
+    },
     async upload(blob, kind) {
       const key = `idb:${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       await tx("readwrite", (s) => s.put(blob, key));
@@ -140,7 +167,8 @@ function createRemoteStore(client) {
     redeem: (v) => rpc("canjear_vale", { vale: v }),
     toggleItem: (x, hecho) => rpc("marcar_lista", { item: x, hecho }),
     answer: (t) => rpc("guardar_respuesta", { texto: t }),
-    spin: (o) => rpc("guardar_ruleta", { opcion: o }),
+    spin: () => rpc("girar_ruleta", {}),
+    redeemPremio: (id) => rpc("canjear_premio", { pid: id }),
     async upload(blob, kind, ext) {
       const safeExt = /^[a-z0-9]{1,5}$/.test(ext || "") ? ext : "bin";
       const path = `${kind}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
@@ -240,7 +268,18 @@ function renderAnswerBox() {
   const r = $("resp");
   if (document.activeElement !== r) r.value = estado.respuesta || "";
   $("rok").textContent = estado.respuesta ? "Respuesta guardada ✓" : "";
-  $("lastSpin").textContent = estado.ruleta ? `Última vez salió: ${estado.ruleta}` : "";
+  renderSpinState();
+}
+function renderSpinState() {
+  const btn = $("spin"), done = spunToday();
+  if (btn.dataset.busy) return;
+  const test = !!session;
+  btn.disabled = done && !test;
+  btn.textContent = done && !test ? "Vuelve mañana" : "Girar la ruleta";
+  $("lastSpin").textContent = test
+    ? "Has iniciado sesión: tus tiradas son de prueba y no se guardan."
+    : done ? `Hoy ha salido: ${estado.ruleta}. Mañana podrás volver a girarla.`
+    : estado.ruleta ? `Última vez salió: ${estado.ruleta}` : "Tienes una tirada al día.";
 }
 
 const photoHtml = (url, n) => `<button class="photo-btn" type="button" aria-label="Ver la foto ${n} en grande"><img class="photo" src="${esc(url)}" width="1200" height="1500" alt="Foto ${n} de ${esc(cfg.n2)} y ${esc(cfg.n1)}" loading="lazy" decoding="async"></button>`;
@@ -286,12 +325,28 @@ async function toggleItem(i) {
   catch (e) { estado = prev; renderLista(); toast("No se pudo guardar: " + errMsg(e), "error"); }
 }
 
+const fmtShort = (iso) => { try { return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch { return ""; } };
+function valeHtml(text, attr, used, stamp, tipo) {
+  return `<div class="vale${used ? " u" : ""}${tipo ? " k-" + tipo : ""}"><span class="vt">${stamp ? `<small class="vk">${esc(stamp)}</small>` : ""}${esc(text)}</span><span class="vs"><button class="vb" type="button" ${attr}${used ? " disabled" : ""} aria-label="${used ? "Ya canjeado" : "Canjear"}: ${esc(text)}">${used ? "Canjeado" : "Canjear"}</button></span></div>`;
+}
 function renderVales() {
   const used = new Set(estado.usados || []);
-  $("vales").innerHTML = cfg.vales.map((v, i) => {
-    const u = used.has(v);
-    return `<div class="vale${u ? " u" : ""}"><span class="vt">${esc(v)}</span><span class="vs"><button class="vb" type="button" data-vale="${i}"${u ? " disabled" : ""} aria-label="${u ? "Ya canjeado" : "Canjear"}: ${esc(v)}">${u ? "Canjeado" : "Canjear"}</button></span></div>`;
-  }).join("");
+  const premios = (estado.premios || []).map((p, i) => ({ ...p, i })).sort((x, y) => (!!x.u - !!y.u) || (y.i - x.i));
+  const html = premios.map((p) => valeHtml(p.t, `data-premio="${esc(p.id)}"`, !!p.u, `${TIPOS[p.k] || ""} · ${fmtShort(p.at)}`, p.k))
+    .concat(cfg.vales.map((v, i) => valeHtml(v, `data-vale="${i}"`, used.has(v))));
+  $("vales").innerHTML = html.length ? html.join("") : `<p class="empty">Todavía no hay vales. Gira la ruleta para ganar el primero.</p>`;
+}
+
+async function redeemPremio(id) {
+  const p = (estado.premios || []).find((x) => x.id === id);
+  if (!p || p.u) return;
+  if (!confirm(`¿Canjear «${p.t}»?\nSolo se puede usar una vez.`)) return;
+  const prev = estado;
+  estado = { ...estado, premios: estado.premios.map((x) => (x.id === id ? { ...x, u: now() } : x)) };
+  renderVales();
+  confetti(16);
+  try { estado = { usados: [], ...(await store.redeemPremio(id)) }; renderVales(); }
+  catch (e) { estado = prev; renderVales(); toast("No se pudo canjear: " + errMsg(e), "error"); }
 }
 
 async function redeem(i) {
@@ -324,31 +379,116 @@ function tick() {
 }
 
 /* ---------- Ruleta ---------- */
-let rot = 0, opts = [];
+let rot = 0, ops = [], segs = [], actx = null;
+const SEG_COL = { buena: ["#7d1626", "#5a0f1e"], regular: ["#3a161c", "#2e1217"], mala: ["#160b0d", "#100809"] };
 function buildWheel() {
-  opts = cfg.ruleta.slice(0, 8);
-  if (opts.length < 2) opts = ["Cena", "Paseo"];
-  const n = opts.length, seg = 360 / n, cols = ["#5a0f1e", "#1a0c0f", "#7d1626", "#2a1216"];
-  const color = (i) => cols[i > 0 && i === n - 1 && i % 4 === 0 ? 1 : i % 4]; // evita que el último y el primero coincidan
-  $("wh").style.background = `conic-gradient(${opts.map((_, i) => `${color(i)} ${i * seg}deg ${(i + 1) * seg}deg`).join(",")})`;
-  $("wh").innerHTML = opts.map((o, i) => `<i style="transform:rotate(${i * seg + seg / 2}deg);--seg:${seg}deg"><b>${esc(o)}</b></i>`).join("");
+  ops = cfg.ruleta.slice(0, 16).map(parseOpt).filter((o) => o.texto && o.peso > 0);
+  if (ops.length < 2) ops = [parseOpt("Cena en casa"), parseOpt("Paseo al atardecer")];
+  const total = ops.reduce((a, o) => a + o.peso, 0);
+  // Reparte los tipos alrededor de la rueda para que no queden todos juntos
+  const pos = new Map(), cnt = {};
+  ops.forEach((o) => (cnt[o.tipo] = (cnt[o.tipo] || 0) + 1));
+  const seen = {};
+  ops.forEach((o, i) => { seen[o.tipo] = (seen[o.tipo] || 0) + 1; pos.set(i, (seen[o.tipo] - 0.5) / cnt[o.tipo]); });
+  const order = ops.map((_, i) => i).sort((x, y) => pos.get(x) - pos.get(y) || x - y);
+  let a0 = 0;
+  const used = {};
+  segs = order.map((i) => {
+    const w = (ops[i].peso / total) * 360, k = ops[i].tipo, c = SEG_COL[k][(used[k] = (used[k] || 0) + 1) % 2];
+    const sg = { i, from: a0, to: a0 + w, col: c };
+    a0 += w;
+    return sg;
+  });
+  const wh = $("wh");
+  wh.style.background = `conic-gradient(${segs.map((g) => `${g.col} ${g.from}deg ${g.to}deg`).join(",")})`;
+  wh.innerHTML = segs.map((g) => `<i style="transform:rotate(${(g.from + g.to) / 2}deg);--seg:${g.to - g.from}deg"><b>${g.i + 1}</b></i>`).join("") + `<span class="win" id="whWin"></span>`;
+  $("odds").innerHTML = ["buena", "regular", "mala"].map((k) => {
+    const li = ops.map((o, i) => ({ o, i })).filter((x) => x.o.tipo === k);
+    if (!li.length) return "";
+    return `<div class="odds-g k-${k}"><p class="odds-h">${TIPOS[k]}</p><ol>${li.map(({ o, i }) =>
+      `<li data-i="${i}"><span class="on">${i + 1}</span><span class="ot">${esc(o.texto)}</span><span class="op">${Math.max(1, Math.round((o.peso / total) * 100))}&nbsp;%</span></li>`).join("")}</ol></div>`;
+  }).join("");
 }
-function spin() {
-  const n = opts.length, seg = 360 / n, btn = $("spin");
-  rot += 1440 + Math.random() * 360;
-  $("wh").style.transform = `rotate(${rot}deg)`;
+function segAt(deg) {
+  const a = ((360 - (deg % 360)) % 360 + 360) % 360; // ángulo de la rueda bajo la flecha
+  return segs.find((g) => a >= g.from && a < g.to) || segs[segs.length - 1];
+}
+function clickSound() {
+  if (!actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(1800, t);
+  o.frequency.exponentialRampToValueAtTime(600, t + 0.03);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.1, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(actx.destination);
+  o.start(t);
+  o.stop(t + 0.06);
+}
+function markOdds(i, cls) {
+  document.querySelectorAll(`#odds li.${cls}`).forEach((x) => x.classList.remove(cls));
+  if (i != null) document.querySelector(`#odds li[data-i="${i}"]`)?.classList.add(cls);
+}
+async function spin() {
+  const btn = $("spin"), wh = $("wh");
+  if (btn.dataset.busy || (spunToday() && !session)) return;
+  btn.dataset.busy = "1";
   btn.disabled = true;
-  setTimeout(() => {
-    const a = (360 - (rot % 360)) % 360, opt = opts[Math.floor(a / seg) % n];
-    $("rs").textContent = `${opt}. Ya no hay marcha atrás.`;
-    openModal("rm");
-    btn.disabled = false;
-    confetti(30);
-    estado = { ...estado, ruleta: opt };
-    renderAnswerBox();
-    store && store.spin(opt).then((e) => (estado = { usados: [], ...e })).catch((e) => console.warn(e));
-  }, reduceMotion ? 300 : 4100);
+  btn.textContent = "Girando…";
+  $("whWin").classList.remove("on");
+  markOdds(null, "won");
+  if (!reduceMotion) {
+    try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch { actx = null; }
+  }
+  let res;
+  try { res = await store.spin(); }
+  catch (e) {
+    delete btn.dataset.busy;
+    toast(errMsg(e), "error");
+    try { const d = await store.load(); estado = { usados: [], ...(d.estado || {}) }; } catch { /* nada */ }
+    renderSpinState();
+    return;
+  }
+  const g = segs.find((x) => x.i === res.indice) || segs[0];
+  const a = g.from + (g.to - g.from) * (0.2 + Math.random() * 0.6);
+  const base = rot - (((rot % 360) + 360) % 360);
+  rot = base + 360 * 5 + (360 - a);
+  wh.style.transform = `rotate(${rot}deg)`;
+  // Clic suave y casilla iluminada en la lista mientras gira
+  let last = null, lastT = 0, live = true;
+  const loop = (t) => {
+    if (!live) return;
+    const m = getComputedStyle(wh).transform;
+    if (m && m !== "none") {
+      const [ma, mb] = m.slice(m.indexOf("(") + 1).split(",").map(parseFloat);
+      const cur = segAt((Math.atan2(mb, ma) * 180) / Math.PI);
+      if (cur !== last) { last = cur; markOdds(cur.i, "hot"); if (t - lastT > 28) { clickSound(); lastT = t; } }
+    }
+    requestAnimationFrame(loop);
+  };
+  if (!reduceMotion) requestAnimationFrame(loop);
+  await new Promise((r) => setTimeout(r, reduceMotion ? 300 : 4300));
+  live = false;
+  markOdds(null, "hot");
+  markOdds(res.indice, "won");
+  const win = $("whWin");
+  win.style.background = `conic-gradient(transparent ${g.from}deg, rgb(217 183 122 / .62) ${g.from}deg ${g.to}deg, transparent ${g.to}deg)`;
+  win.classList.add("on");
+  if (!res.prueba && res.estado) estado = { usados: [], ...res.estado };
+  $("rmBox").dataset.tipo = res.tipo;
+  $("rmK").textContent = TIPOS[res.tipo] || "";
+  $("rmT").textContent = res.tipo === "mala" ? "Vaya…" : "Te ha tocado";
+  $("rs").textContent = res.texto;
+  $("rmV").textContent = res.prueba ? "Tirada de prueba: no se ha guardado."
+    : res.vale ? "Guardado en tus vales de amor." : "Mañana tienes otra tirada.";
+  openModal("rm");
+  if (res.tipo !== "mala") confetti(res.tipo === "buena" ? 30 : 12);
+  delete btn.dataset.busy;
+  renderSpinState();
+  renderVales();
 }
+
 
 /* ---------- Respuesta ---------- */
 async function saveResp() {
@@ -466,6 +606,7 @@ function hideGate() { $("gate").hidden = true; }
 function updateFab() {
   $("fab").hidden = !(store && (!store.remote || session || location.hash === "#editar"));
   renderWall();
+  renderSpinState();
 }
 
 function requestEdit() {
@@ -508,7 +649,9 @@ function renderAnswers() {
   out.push(e.respuesta
     ? `<p><b>Su respuesta</b>${e.respuesta_at ? ` · ${esc(fmtDate(e.respuesta_at))}` : ""}</p><blockquote>${esc(e.respuesta)}</blockquote>`
     : `<p>Todavía no ha respondido a la pregunta.</p>`);
-  if (e.ruleta) out.push(`<p><b>Ruleta:</b> ${esc(e.ruleta)}${e.ruleta_at ? ` · ${esc(fmtDate(e.ruleta_at))}` : ""}</p>`);
+  if (e.ruleta) out.push(`<p><b>Ruleta:</b> ${esc(e.ruleta)}${e.ruleta_tipo ? ` (${esc(TIPOS[e.ruleta_tipo] || "")})` : ""}${e.ruleta_at ? ` · ${esc(fmtDate(e.ruleta_at))}` : ""}</p>`);
+  const pr = e.premios || [];
+  out.push(`<p><b>Vales ganados en la ruleta:</b> ${pr.length ? pr.map((p) => esc(p.t) + (p.u ? " (canjeado)" : "")).join(", ") : "ninguno todavía"}</p>`);
   const u = e.usados || [];
   const hh = Object.keys(e.hechos || {});
   out.push(`<p><b>Lista conseguida:</b> ${hh.length ? hh.map(esc).join(", ") : "nada todavía"}</p>`);
@@ -518,7 +661,14 @@ function renderAnswers() {
 
 async function resetVales() {
   if (!confirm("¿Volver a dejar todos los vales sin usar?")) return;
-  try { estado = { ...estado, usados: [] }; await store.saveEstado(estado); renderVales(); renderAnswers(); toast("Vales reiniciados ✓"); }
+  try {
+    estado = { ...estado, usados: [], premios: (estado.premios || []).map(({ u, ...x }) => x) };
+    await store.saveEstado(estado); renderVales(); renderAnswers(); toast("Vales reiniciados ✓");
+  } catch (e) { toast("No se pudo: " + errMsg(e), "error"); }
+}
+async function resetSpin() {
+  if (!confirm("¿Dejar que vuelva a girar la ruleta hoy?")) return;
+  try { const { ruleta_dia, ...rest } = estado; estado = rest; await store.saveEstado(estado); renderSpinState(); toast("Ya puede volver a girarla ✓"); }
   catch (e) { toast("No se pudo: " + errMsg(e), "error"); }
 }
 
@@ -596,8 +746,9 @@ async function pickAudio() {
 /* ---------- Guardar ---------- */
 async function saveEditor() {
   readEditorFields();
-  if (draft.ruleta.length < 2) { toast("La ruleta necesita al menos 2 opciones.", "error"); return; }
-  if (draft.ruleta.length > 8) { draft.ruleta = draft.ruleta.slice(0, 8); toast("La ruleta admite 8 opciones; he guardado las 8 primeras."); }
+  const okOps = draft.ruleta.map(parseOpt).filter((o) => o.texto && o.peso > 0);
+  if (okOps.length < 2) { toast("La ruleta necesita al menos 2 opciones con suerte mayor que 0.", "error"); return; }
+  if (draft.ruleta.length > 16) { draft.ruleta = draft.ruleta.slice(0, 16); toast("La ruleta admite 16 opciones; he guardado las 16 primeras."); }
   if (document.querySelector("#ed .busy")) { toast("Espera a que terminen de subirse los archivos.", "error"); return; }
   const btn = $("saveEd");
   btn.disabled = true;
@@ -791,9 +942,14 @@ function bindEvents() {
   $("gate").addEventListener("click", openGate);
   $("openLetter").addEventListener("click", () => { $("lt").textContent = cfg.carta; $("lf").textContent = cfg.n2; openModal("lm"); });
   $("spin").addEventListener("click", spin);
+  $("resetSpin").addEventListener("click", resetSpin);
   $("saveResp").addEventListener("click", saveResp);
   $("lista").addEventListener("click", (e) => { const b = e.target.closest("[data-item]"); if (b) toggleItem(+b.dataset.item); });
-  $("vales").addEventListener("click", (e) => { const b = e.target.closest("[data-vale]"); if (b) redeem(+b.dataset.vale); });
+  $("vales").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-vale],[data-premio]");
+    if (!b) return;
+    if (b.dataset.premio) redeemPremio(b.dataset.premio); else redeem(+b.dataset.vale);
+  });
   $("fab").addEventListener("click", requestEdit);
   if ($("msgForm")) {
     $("msgForm").addEventListener("submit", sendMsg);
